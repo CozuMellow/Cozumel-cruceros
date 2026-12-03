@@ -229,6 +229,13 @@ def main():
         json.dump(datos, fh, ensure_ascii=False, separators=(",", ":"))
     print(f"cruceros.json guardado: {len(fechas)} días; datos oficiales de APIQROO hasta {datos['oficial_hasta']}")
 
+    # Ferris Cozumel <-> Playa del Carmen (ferris.json). Si falla, no afecta a los cruceros.
+    try:
+        import os, runpy
+        runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ferris.py"), run_name="__main__")
+    except Exception as e:
+        print(f"AVISO ferris: {e}")
+
 
 if __name__ == "__main__":
     main()
