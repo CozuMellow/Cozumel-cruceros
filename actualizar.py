@@ -61,7 +61,10 @@ def clave_barco(nombre):
 
 
 def hora_ctt(t):
-    """'8am' -> '0800', '11:15am' -> '1115', '12pm' -> '1200'. Otro texto -> 'n/a'."""
+    """'0900' -> '0900', '8am' -> '0800', '11:15am' -> '1115', '12pm' -> '1200'. Otro texto -> 'n/a'."""
+    m24 = re.fullmatch(r"([01]\d|2[0-3])([0-5]\d)", t.strip())
+    if m24:                               # formato nuevo: '0900'
+        return m24.group(1) + m24.group(2)
     m = re.fullmatch(r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)", t.strip().lower())
     if not m:
         return "n/a"
@@ -89,7 +92,11 @@ def leer_ctt(anio, mes):
         if not (dia and barco):
             continue
         texto = horas.group(1).strip().lower() if horas else ""
-        if texto.startswith("arr "):      # llega y pasa la noche: "arr 6pm"
+        nuevo = re.fullmatch(r"(?:a\s+(.*?))?\s*(?:\bd\s+(.*))?", texto)
+        if texto and nuevo and (nuevo.group(1) or nuevo.group(2)):   # "a 0900 d 1700", "a 1800", "d 1700"
+            lleg = hora_ctt(nuevo.group(1) or "")
+            sal = hora_ctt(nuevo.group(2) or "")
+        elif texto.startswith("arr "):      # llega y pasa la noche: "arr 6pm"
             lleg, sal = hora_ctt(texto[4:]), "n/a"
         elif texto.startswith("dep "):    # sale al día siguiente: "dep 5pm"
             lleg, sal = "n/a", hora_ctt(texto[4:])
