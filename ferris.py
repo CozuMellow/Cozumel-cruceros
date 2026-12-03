@@ -28,6 +28,7 @@ URL_WINJET_TARIFAS = "https://winjet.mx/tarifas/"
 # La de Playa del Carmen - Cozumel se transcribió a mano; cada día se compara su huella (SHA-256):
 # si Ultramar cambia la imagen, el horario pasa a "por confirmar" hasta transcribir la nueva.
 URL_ULTRAMAR = "https://www.ultramarferry.com/es"
+URL_ULTRAMAR_TARIFAS = "https://www.ultramarferry.com/es/tarifas"
 ULTRAMAR = {
     "imagen_sha256": "1317ef2338353cd20bd22dd85cd2594f9fbf0b3489d6176930f057ea68c3816f",
     "mes": "2026-12",
@@ -123,12 +124,56 @@ def leer_winjet_tarifas():
              ["Residente Q. Roo · adulto", "Q. Roo resident · adult"] + par(qa),
              ["Residente Q. Roo · niño", "Q. Roo resident · child"] + par(qn),
              ["Persona con discapacidad / INAPAM", "Disability / INAPAM (seniors)"] + par(d)]
+    try:  # Plan Local (residentes de Cozumel)
+        pl = buscar("PLAN LOCAL", qn)
+        pla = buscar("ADULTO", pl)
+        filas += [["Plan Local · adulto", "Local plan · adult"] + par(pla),
+                  ["Plan Local · niño", "Local plan · child"] + par(buscar("MENOR", pla))]
+    except ValueError:
+        pass
     for f in filas:
-        if not (30 <= f[2] <= 3000 and f[2] < f[3] <= 2 * f[2] + 1):
+        if not (20 <= f[2] <= 3000 and f[2] < f[3] <= 2 * f[2] + 1):
             raise ValueError(f"precio raro en Winjet: {f}")
     m = re.search(r"Derecho de Saneamiento \(DSA\)\s*\$\s*([\d.]+)", " ".join(lineas))
     san = float(m[1]) if m and 5 < float(m[1]) < 200 else None
     return filas, san
+
+
+def leer_ultramar_tarifas():
+    """Tarifas Playa del Carmen - Cozumel de https://www.ultramarferry.com/es/tarifas (pesos)."""
+    s = descargar(URL_ULTRAMAR_TARIFAS)
+    s = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", s, flags=re.S)
+    t = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s)))
+    i = t.find("Playa del Carmen - Cozumel Servicio")
+    j = t.find("Cancún - Isla Mujeres", i)
+    if i < 0 or j < 0:
+        raise ValueError("no encontré la sección Playa del Carmen - Cozumel")
+    seg = t[i:j]
+
+    def par(clave, quien):
+        k = seg.find(clave)
+        if k < 0:
+            raise ValueError("no encontré " + clave)
+        m = re.compile(quien + r" Sencillo \$\s*([\d,]+) MXN Redondo \$\s*([\d,]+) MXN").search(seg, k)
+        if not m:
+            raise ValueError(f"no encontré precios de {quien} en {clave}")
+        return [int(m[1].replace(",", "")), int(m[2].replace(",", ""))]
+
+    filas = [["Primera clase", "First class"] + par("Primera clase", ""),
+             ["Regular · adulto", "Regular · adult"] + par("Premium Plus", "Adulto"),
+             ["Regular · niño", "Regular · child"] + par("Premium Plus", "Niño"),
+             ["Residente Q. Roo · adulto", "Q. Roo resident · adult"] + par("Plan Quintana Roo", "Adulto"),
+             ["Residente Q. Roo · niño", "Q. Roo resident · child"] + par("Plan Quintana Roo", "Niño"),
+             ["Plan Local (Ultraplan) · adulto", "Local plan (Ultraplan) · adult"] + par("Ultraplan / Plan Local", "Adulto"),
+             ["Plan Local (Ultraplan) · niño", "Local plan (Ultraplan) · child"] + par("Ultraplan / Plan Local", "Niño")]
+    try:
+        filas.append(["INAPAM (adultos mayores)", "INAPAM (Mexican seniors)"] + par("Inapam", "Adulto"))
+    except ValueError:
+        pass
+    for f in filas:
+        if not (20 <= f[2] <= 3000 and f[2] < f[3] <= 2 * f[2] + 1):
+            raise ValueError(f"precio raro en Ultramar: {f}")
+    return filas
 
 
 def descargar_bytes(url):
@@ -159,12 +204,17 @@ def generar(previo=None):
     u = next(o for o in ops if o["n"] == "Ultramar")
     try:
         if revisar_ultramar():
-            u.update({"ok": 1, "fecha": ULTRAMAR["mes"], "tar": ULTRAMAR["tar"], "san": ULTRAMAR["san"]})
+            u.update({"ok": 1, "fecha": ULTRAMAR["mes"], "tar": u.get("tar") or ULTRAMAR["tar"], "san": ULTRAMAR["san"]})
             print(f"Ultramar: la imagen de horarios no cambió (transcrita para {ULTRAMAR['mes']})")
         else:
             print("AVISO Ultramar: cambió la imagen de horarios; hay que transcribir la nueva (queda 'por confirmar')")
     except Exception as e:  # noqa: BLE001
         print(f"AVISO Ultramar: {e}; queda 'por confirmar'")
+    try:  # las tarifas de su página de tarifas (incluye Plan Local); si falla, las de la imagen
+        u["tar"] = leer_ultramar_tarifas()
+        print(f"Ultramar tarifas: regular ${u['tar'][1][2]}, Plan Local ${u['tar'][5][2]}")
+    except Exception as e:  # noqa: BLE001
+        print(f"AVISO Ultramar tarifas: {e}; se usan las de la imagen si sigue vigente")
     try:
         fecha, cz, pdc = leer_winjet()
         w = next(o for o in ops if o["n"] == "Winjet")
