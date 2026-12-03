@@ -2,8 +2,10 @@
 """Horarios de los ferris Cozumel <-> Playa del Carmen (se guardan en cruceros.json -> "ferris").
 
 - Winjet: se lee de su página oficial https://winjet.mx/horarios/ (horarios del día).
-- Ultramar y Xcaret Xailing: horarios de referencia escritos abajo (ok: 0 = por confirmar)
-  hasta tener una fuente que se pueda leer.
+- Ultramar: horario transcrito de la imagen oficial de su página; se revisa a diario que la imagen
+  no haya cambiado (si cambió, queda "por confirmar" y se avisa).
+- Xcaret Xailing: horarios de referencia escritos abajo (ok: 0 = por confirmar). Su página bloquea
+  las lecturas automáticas desde servidores, así que no se puede leer.
 
 Si la página de Winjet falla o cambia de formato, se conservan los horarios de Winjet de la
 versión anterior (o los de referencia).
@@ -15,13 +17,24 @@ Formato:
 
 actualizar.py llama a generar(). Para probar solo los ferris: python3 -I ferris.py
 """
-import datetime, html, json, re, urllib.request
+import datetime, hashlib, html, json, re, urllib.parse, urllib.request
 
 URL_WINJET = "https://winjet.mx/horarios/"
 
+# Ultramar publica sus horarios como imágenes en su página principal (una por ruta y mes).
+# La de Playa del Carmen - Cozumel se transcribió a mano; cada día se compara su huella (SHA-256):
+# si Ultramar cambia la imagen, el horario pasa a "por confirmar" hasta transcribir la nueva.
+URL_ULTRAMAR = "https://www.ultramarferry.com/es"
+ULTRAMAR = {
+    "imagen_sha256": "1317ef2338353cd20bd22dd85cd2594f9fbf0b3489d6176930f057ea68c3816f",
+    "mes": "2026-12",
+    "cz": ["08:00", "09:00", "10:00", "12:00", "14:00", "14:30", "16:00", "18:00", "20:00"],
+    "pdc": ["09:00", "10:00", "11:00", "13:00", "15:00", "15:30", "17:00", "19:00", "21:00"],
+}
+
 REFERENCIA = [
-    {"n": "Ultramar", "c": "#ff4fa3", "d": 40, "u": "https://www.ultramarferry.com/", "ok": 0,
-     "cz": ["%02d:00" % h for h in range(6, 23)], "pdc": ["%02d:00" % h for h in range(7, 24)]},
+    {"n": "Ultramar", "c": "#ff4fa3", "d": 40, "u": "https://www.ultramarferry.com/es", "ok": 0,
+     "cz": ULTRAMAR["cz"], "pdc": ULTRAMAR["pdc"]},
     {"n": "Xcaret Xailing", "c": "#ffd84a", "d": 45, "u": "https://www.xcaret.com/es/xailing/ferry-cozumel/", "ok": 0,
      "cz": ["%02d:30" % h for h in range(7, 21)], "pdc": ["%02d:30" % h for h in range(8, 22)]},
     {"n": "Winjet", "c": "#2de2e6", "d": 40, "u": "https://winjet.mx/horarios/", "ok": 0,
@@ -67,12 +80,40 @@ def leer_winjet():
     return fecha, cz, pdc
 
 
+def descargar_bytes(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (horarios-cozumel)"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def revisar_ultramar():
+    """True si la imagen de horarios Playa del Carmen - Cozumel sigue siendo la transcrita."""
+    s = descargar(URL_ULTRAMAR)
+    imgs = sorted(set(re.findall(r'src="([^"]*/img/slider/HORARIOS[^"]*\.(?:jpe?g|png|webp))"', s, re.I)))
+    if not imgs:
+        raise ValueError("no encontré las imágenes de horarios en la página")
+    for u in imgs:
+        u = urllib.parse.quote(u, safe=":/%")
+        if hashlib.sha256(descargar_bytes(u)).hexdigest() == ULTRAMAR["imagen_sha256"]:
+            return True
+    return False
+
+
 def generar(previo=None):
     """Devuelve {"fecha_winjet": ..., "ops": [...]}; previo = lo que había antes (o None)."""
     anterior = {o["n"]: o for o in (previo or {}).get("ops", [])}
     ops = []
     for ref in REFERENCIA:
         ops.append(dict(anterior.get(ref["n"], ref)) if ref["n"] == "Winjet" else dict(ref))
+    u = next(o for o in ops if o["n"] == "Ultramar")
+    try:
+        if revisar_ultramar():
+            u.update({"ok": 1, "fecha": ULTRAMAR["mes"]})
+            print(f"Ultramar: la imagen de horarios no cambió (transcrita para {ULTRAMAR['mes']})")
+        else:
+            print("AVISO Ultramar: cambió la imagen de horarios; hay que transcribir la nueva (queda 'por confirmar')")
+    except Exception as e:  # noqa: BLE001
+        print(f"AVISO Ultramar: {e}; queda 'por confirmar'")
     try:
         fecha, cz, pdc = leer_winjet()
         w = next(o for o in ops if o["n"] == "Winjet")

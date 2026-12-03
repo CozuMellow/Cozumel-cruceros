@@ -10,7 +10,9 @@ Datos públicos que usa la guía **Cozumel Like a Local** (CozuMellow) en su her
 
 - `ferris.py`: horarios de los ferris Cozumel ↔ Playa del Carmen para la herramienta *Ferris*; se guardan en
   `cruceros.json` → `"ferris"`. Winjet se lee de su página oficial ([winjet.mx/horarios](https://winjet.mx/horarios/));
-  Ultramar y Xcaret Xailing son horarios de referencia escritos en `ferris.py` (`"ok": 0` = por confirmar).
+  Ultramar: horario transcrito de la imagen oficial de su página; cada día se revisa que la imagen no haya cambiado
+  (si cambió, queda `"ok": 0` = por confirmar y aparece «AVISO Ultramar»: hay que transcribir la nueva en `ferris.py`).
+  Xcaret Xailing: horario de referencia (`"ok": 0`); su página bloquea las lecturas desde servidores.
 
 Una tarea programada de Claude ejecuta `actualizar.py` todos los días y sube el resultado.
 
