@@ -15,7 +15,7 @@ Formato de cada escala en "fechas":
 Los días ya pasados del mes actual se conservan de la versión anterior de cruceros.json.
 Si una fuente falla, se mantienen los datos anteriores de esos días.
 
-También agrega "ferris": los horarios de los ferris a Playa del Carmen (ver ferris.py).
+Los ferris a Playa del Carmen están en el repositorio cozumel-ferris.
 
 Uso:  python3 actualizar.py            -> mes actual + 2 meses siguientes
       python3 actualizar.py 2027-01 3  -> 3 meses desde enero 2027
@@ -228,15 +228,6 @@ def main():
         "oficial_hasta": oficiales[-1] if oficiales else None,
         "fechas": dict(sorted(fechas.items())),
     }
-    # Ferris Cozumel <-> Playa del Carmen (ver ferris.py). Si falla, se conservan los anteriores.
-    try:
-        import os, runpy
-        fm = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ferris.py"))
-        datos["ferris"] = fm["generar"](previo.get("ferris"))
-    except Exception as e:  # noqa: BLE001
-        print(f"AVISO ferris: {e}")
-        if previo.get("ferris"):
-            datos["ferris"] = previo["ferris"]
     with open("cruceros.json", "w", encoding="utf-8") as fh:
         json.dump(datos, fh, ensure_ascii=False, separators=(",", ":"))
     print(f"cruceros.json guardado: {len(fechas)} días; datos oficiales de APIQROO hasta {datos['oficial_hasta']}")
