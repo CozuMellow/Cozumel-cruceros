@@ -123,7 +123,7 @@ def leer_winjet_tarifas():
              ["Niño (6 a 11 años)", "Child (6–11)"] + par(n),
              ["Residente Q. Roo · adulto", "Q. Roo resident · adult"] + par(qa),
              ["Residente Q. Roo · niño", "Q. Roo resident · child"] + par(qn),
-             ["Persona con discapacidad / INAPAM", "Disability / INAPAM (seniors)"] + par(d)]
+             ["♿ / INAPAM", "♿ / INAPAM"] + par(d)]
     try:  # Plan Local (residentes de Cozumel)
         pl = buscar("PLAN LOCAL", qn)
         pla = buscar("ADULTO", pl)
