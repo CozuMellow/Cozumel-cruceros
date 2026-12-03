@@ -13,6 +13,7 @@ versión anterior (o los de referencia).
 Formato:
   {"ops": [{"n": nombre, "c": color, "d": minutos de cruce,
     "u": página, "ok": 1|0, "fecha": "AAAA-MM-DD" (si se leyó de la fuente),
+    "tar": [[es, en, sencillo, redondo], ...] y "san" (solo si las tarifas están confirmadas),
     "cz": ["07:00", ...] salidas de Cozumel, "pdc": [...] salidas de Playa del Carmen}]}
 
 actualizar.py llama a generar(). Para probar solo los ferris: python3 -I ferris.py
@@ -30,6 +31,13 @@ ULTRAMAR = {
     "mes": "2026-12",
     "cz": ["08:00", "09:00", "10:00", "12:00", "14:00", "14:30", "16:00", "18:00", "20:00"],
     "pdc": ["09:00", "10:00", "11:00", "13:00", "15:00", "15:30", "17:00", "19:00", "21:00"],
+    # Tarifas de la misma imagen (pesos): [es, en, sencillo, redondo]; san = derecho de saneamiento (no incluido).
+    "tar": [["Primera clase", "First class", 450, 900],
+            ["Regular · adulto", "Regular · adult", 420, 840],
+            ["Regular · niño", "Regular · child", 357, 714],
+            ["Residente Q. Roo · adulto", "Q. Roo resident · adult", 190, 380],
+            ["Residente Q. Roo · niño", "Q. Roo resident · child", 120, 240]],
+    "san": 24.37,
 }
 
 REFERENCIA = [
@@ -108,7 +116,7 @@ def generar(previo=None):
     u = next(o for o in ops if o["n"] == "Ultramar")
     try:
         if revisar_ultramar():
-            u.update({"ok": 1, "fecha": ULTRAMAR["mes"]})
+            u.update({"ok": 1, "fecha": ULTRAMAR["mes"], "tar": ULTRAMAR["tar"], "san": ULTRAMAR["san"]})
             print(f"Ultramar: la imagen de horarios no cambió (transcrita para {ULTRAMAR['mes']})")
         else:
             print("AVISO Ultramar: cambió la imagen de horarios; hay que transcribir la nueva (queda 'por confirmar')")
