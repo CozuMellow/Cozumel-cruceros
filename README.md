@@ -1,6 +1,13 @@
-# Horarios de cruceros en Cozumel
+# Cozumel Like a Local: datos públicos
 
-Datos públicos que usa la guía **Cozumel Like a Local** (CozuMellow) en su herramienta *Cruise Ships Tool*.
+Datos públicos que usa la app **Cozumel Like a Local** (CozuMellow):
+
+- `guia/`: la guía publicada. La app revisa `guia/version.json` al abrirse y, si hay una versión nueva,
+  descarga `guia/index.html` (comprobando su SHA-256) y la muestra la siguiente vez que se abre.
+  Se publica con `herramientas/publicar_guia.py` del repositorio de la app.
+- `cruceros.json` y `actualizar.py`: horarios de cruceros para la herramienta *Cruise Ships Tool* (detalles abajo).
+
+## Horarios de cruceros
 
 - `cruceros.json`: escalas de cruceros en Cozumel del mes actual y los dos siguientes.
 - `actualizar.py`: programa que genera `cruceros.json` combinando dos fuentes:
