@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Genera ferris.json con los horarios de los ferris Cozumel <-> Playa del Carmen.
+"""Horarios de los ferris Cozumel <-> Playa del Carmen (se guardan en cruceros.json -> "ferris").
 
 - Winjet: se lee de su página oficial https://winjet.mx/horarios/ (horarios del día).
 - Ultramar y Xcaret Xailing: horarios de referencia escritos abajo (ok: 0 = por confirmar)
   hasta tener una fuente que se pueda leer.
 
 Si la página de Winjet falla o cambia de formato, se conservan los horarios de Winjet de la
-versión anterior de ferris.json (o los de referencia).
+versión anterior (o los de referencia).
 
 Formato:
-  {"actualizado": "...Z", "ops": [{"n": nombre, "c": color, "d": minutos de cruce,
+  {"ops": [{"n": nombre, "c": color, "d": minutos de cruce,
     "u": página, "ok": 1|0, "fecha": "AAAA-MM-DD" (si se leyó de la fuente),
     "cz": ["07:00", ...] salidas de Cozumel, "pdc": [...] salidas de Playa del Carmen}]}
 
-Uso: python3 -I ferris.py
+actualizar.py llama a generar(). Para probar solo los ferris: python3 -I ferris.py
 """
 import datetime, html, json, re, urllib.request
 
@@ -67,12 +67,9 @@ def leer_winjet():
     return fecha, cz, pdc
 
 
-def main():
-    try:
-        with open("ferris.json", encoding="utf-8") as fh:
-            anterior = {o["n"]: o for o in json.load(fh).get("ops", [])}
-    except (OSError, ValueError):
-        anterior = {}
+def generar(previo=None):
+    """Devuelve {"fecha_winjet": ..., "ops": [...]}; previo = lo que había antes (o None)."""
+    anterior = {o["n"]: o for o in (previo or {}).get("ops", [])}
     ops = []
     for ref in REFERENCIA:
         ops.append(dict(anterior.get(ref["n"], ref)) if ref["n"] == "Winjet" else dict(ref))
@@ -83,10 +80,12 @@ def main():
         print(f"Winjet {fecha}: {len(cz)} salidas de Cozumel, {len(pdc)} de Playa del Carmen")
     except Exception as e:  # la página falló: se queda lo anterior
         print(f"AVISO Winjet: {e}; se conservan los horarios anteriores")
-    datos = {"actualizado": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "ops": ops}
-    with open("ferris.json", "w", encoding="utf-8") as fh:
-        json.dump(datos, fh, ensure_ascii=False, separators=(",", ":"))
-        fh.write("\n")
+    return {"ops": ops}
+
+
+def main():
+    """Prueba: muestra lo que se guardaría en cruceros.json -> "ferris"."""
+    print(json.dumps(generar(), ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":

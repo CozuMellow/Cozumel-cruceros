@@ -8,9 +8,9 @@ Datos públicos que usa la guía **Cozumel Like a Local** (CozuMellow) en su her
     publica los próximos ~5 días, con la terminal real, los horarios del puerto (ETA/ETD) y el estado (programado, arribado, cancelado).
   - [CruiseTimetables.com](https://www.cruisetimetables.com/) para los días que APIQROO aún no publica (hasta 3 meses).
 
-- `ferris.json` y `ferris.py`: horarios de los ferris Cozumel ↔ Playa del Carmen para la herramienta *Ferris*.
-  Winjet se lee de su página oficial ([winjet.mx/horarios](https://winjet.mx/horarios/)); Ultramar y Xcaret Xailing
-  son horarios de referencia escritos en `ferris.py` (`"ok": 0` = por confirmar). `actualizar.py` llama a `ferris.py` al final.
+- `ferris.py`: horarios de los ferris Cozumel ↔ Playa del Carmen para la herramienta *Ferris*; se guardan en
+  `cruceros.json` → `"ferris"`. Winjet se lee de su página oficial ([winjet.mx/horarios](https://winjet.mx/horarios/));
+  Ultramar y Xcaret Xailing son horarios de referencia escritos en `ferris.py` (`"ok": 0` = por confirmar).
 
 Una tarea programada de Claude ejecuta `actualizar.py` todos los días y sube el resultado.
 
