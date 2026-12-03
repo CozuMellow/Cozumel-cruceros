@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Horarios de los ferris Cozumel <-> Playa del Carmen (se guardan en cruceros.json -> "ferris").
 
-- Winjet: se lee de su página oficial https://winjet.mx/horarios/ (horarios del día).
+- Winjet: se lee de su página oficial https://winjet.mx/horarios/ (horarios del día)
+  y https://winjet.mx/tarifas/ (tarifas).
 - Ultramar: horario transcrito de la imagen oficial de su página; se revisa a diario que la imagen
   no haya cambiado (si cambió, queda "por confirmar" y se avisa).
 - Xcaret Xailing: horarios de referencia escritos abajo (ok: 0 = por confirmar). Su página bloquea
@@ -21,6 +22,7 @@ actualizar.py llama a generar(). Para probar solo los ferris: python3 -I ferris.
 import datetime, hashlib, html, json, re, urllib.parse, urllib.request
 
 URL_WINJET = "https://winjet.mx/horarios/"
+URL_WINJET_TARIFAS = "https://winjet.mx/tarifas/"
 
 # Ultramar publica sus horarios como imágenes en su página principal (una por ruta y mes).
 # La de Playa del Carmen - Cozumel se transcribió a mano; cada día se compara su huella (SHA-256):
@@ -88,6 +90,47 @@ def leer_winjet():
     return fecha, cz, pdc
 
 
+def leer_winjet_tarifas():
+    """Tarifas visibles de https://winjet.mx/tarifas/ (pesos): (filas, saneamiento)."""
+    s = descargar(URL_WINJET_TARIFAS)
+    s = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", s, flags=re.S)
+    lineas = [l.strip() for l in html.unescape(re.sub(r"<[^>]+>", "\n", s)).split("\n") if l.strip()]
+    may = [l.upper() for l in lineas]
+
+    def buscar(etq, desde):
+        return may.index(etq, desde)
+
+    def par(i):  # los dos primeros precios en pesos después de la línea i: sencillo, redondo
+        v = []
+        for l in lineas[i + 1:i + 12]:
+            m = re.fullmatch(r"\$\s*([\d,]+(?:\.\d+)?)\s*MXN", l)
+            if m:
+                v.append(int(float(m[1].replace(",", ""))))
+                if len(v) == 2:
+                    return v
+        raise ValueError("no encontré los precios después de " + lineas[i])
+
+    a = buscar("ADULTO TAQUILLA", 0)
+    w = buscar("ADULTO WEB", a)
+    n = buscar("MENOR", w)
+    q = buscar("PLAN QUINTANA ROO", n)
+    qa = buscar("ADULTO", q)
+    qn = buscar("MENOR", qa)
+    d = buscar("DISCAPACITADOS", qn)
+    filas = [["Adulto en taquilla", "Adult, ticket office"] + par(a),
+             ["Adulto en línea", "Adult, online"] + par(w),
+             ["Niño (6 a 11 años)", "Child (6–11)"] + par(n),
+             ["Residente Q. Roo · adulto", "Q. Roo resident · adult"] + par(qa),
+             ["Residente Q. Roo · niño", "Q. Roo resident · child"] + par(qn),
+             ["Persona con discapacidad / INAPAM", "Disability / INAPAM (seniors)"] + par(d)]
+    for f in filas:
+        if not (30 <= f[2] <= 3000 and f[2] < f[3] <= 2 * f[2] + 1):
+            raise ValueError(f"precio raro en Winjet: {f}")
+    m = re.search(r"Derecho de Saneamiento \(DSA\)\s*\$\s*([\d.]+)", " ".join(lineas))
+    san = float(m[1]) if m and 5 < float(m[1]) < 200 else None
+    return filas, san
+
+
 def descargar_bytes(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (horarios-cozumel)"})
     with urllib.request.urlopen(req, timeout=60) as r:
@@ -129,6 +172,13 @@ def generar(previo=None):
         print(f"Winjet {fecha}: {len(cz)} salidas de Cozumel, {len(pdc)} de Playa del Carmen")
     except Exception as e:  # la página falló: se queda lo anterior
         print(f"AVISO Winjet: {e}; se conservan los horarios anteriores")
+    try:
+        filas, san = leer_winjet_tarifas()
+        w = next(o for o in ops if o["n"] == "Winjet")
+        w.update({"tar": filas, "san": san})
+        print(f"Winjet tarifas: adulto en taquilla ${filas[0][2]}, saneamiento {san}")
+    except Exception as e:  # noqa: BLE001
+        print(f"AVISO Winjet tarifas: {e}; se conservan las anteriores")
     return {"ops": ops}
 
 
