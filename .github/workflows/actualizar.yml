@@ -27,4 +27,5 @@ jobs:
           IGNORAR: actualizado
           MENSAJE: Horarios actualizados
           FECHA: hoy
+          REFRESCAR: actualizado
         run: python3 -I .github/guardar.py
